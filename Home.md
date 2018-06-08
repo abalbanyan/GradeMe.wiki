@@ -8,19 +8,6 @@
 </dd>
 </dl>
 
-## Members
-
-<dl>
-<dt><a href="#jwt">jwt</a></dt>
-<dd><p>This file is responsible for authenticating user requests
-using JSON Web Tokens.</p>
-<p>TODO</p>
-</dd>
-<dt><a href="#db">db</a></dt>
-<dd><p>Use this script to initialize the database with some sample data.</p>
-</dd>
-</dl>
-
 ## Functions
 
 <dl>
@@ -47,6 +34,12 @@ If authentication passes, sends a cookie to the user.</p>
 </dd>
 <dt><a href="#belongsToCourse">belongsToCourse(courseid, userid, instructor)</a> ⇒ <code>Boolean</code></dt>
 <dd><p>Determines whether a user belongs to a specific course.</p>
+</dd>
+<dt><a href="#canViewAssignment">canViewAssignment(assignid, courseid, userid, instructor, admin)</a></dt>
+<dd><p>Determines whether a user can view an assignment</p>
+</dd>
+<dt><a href="#gradeSubmission">gradeSubmission()</a></dt>
+<dd><p>Looks for this student&#39;s most recent submission in this assignment, and grades it.</p>
 </dd>
 <dt><a href="#isCourseInstructor">isCourseInstructor(courseid, instructorid)</a></dt>
 <dd><p>Checks if a course has the specified instructor</p>
@@ -77,6 +70,34 @@ PUBLICLY AVAILABLE.</p>
 <dd><p>Moves a newly uploaded file from /uploads to the associated assignment directory.
 NOT PUBLICLY AVAILABLE.</p>
 </dd>
+<dt><a href="#getNestedValue">getNestedValue(obj, path, def)</a></dt>
+<dd><p>Retrieve a nested value of an object given a string, using dot notation.</p>
+</dd>
+<dt><a href="#configure">configure(o)</a></dt>
+<dd><p>Modify the default configuration.</p>
+</dd>
+<dt><a href="#insertTempUser">insertTempUser(password, tempUser, callback)</a> ⇒ <code>function</code></dt>
+<dd><p>Helper function for actually inserting the temporary user into the database.</p>
+</dd>
+<dt><a href="#createTempUser">createTempUser(user, codes, callback)</a> ⇒ <code>function</code></dt>
+<dd><p>Attempt to create an instance of a temporary user based off of an instance of a
+persistent user. If user already exists in the temporary collection, passes null
+to the callback function; otherwise, passes the instance to the callback, with a
+randomly generated URL associated to it.</p>
+</dd>
+<dt><a href="#sendVerificationEmail">sendVerificationEmail(email, url, callback)</a></dt>
+<dd><p>Send an email to the user requesting confirmation.</p>
+</dd>
+<dt><a href="#sendConfirmationEmail">sendConfirmationEmail(email, callback)</a></dt>
+<dd><p>Send an email to the user requesting confirmation.</p>
+</dd>
+<dt><a href="#confirmTempUser">confirmTempUser(url)</a></dt>
+<dd><p>Transfer a temporary user from the temporary collection to the persistent
+user collection, removing the URL assigned to it.</p>
+</dd>
+<dt><a href="#resendVerificationEmail">resendVerificationEmail(email)</a></dt>
+<dd><p>Resend the verification email to the user given only their email.</p>
+</dd>
 <dt><a href="#getUserID">getUserID()</a></dt>
 <dd><p>Returns current userid.</p>
 </dd>
@@ -93,33 +114,34 @@ Create student test containers with the same grading environment
 **Kind**: global class  
 
 * [GradingEnvironment](#GradingEnvironment)
-    * [new GradingEnvironment(envArchive, assignmentId)](#new_GradingEnvironment_new)
-    * [.buildImage(onProgress)](#GradingEnvironment+buildImage)
-    * [.containerize(srcArchive, userId)](#GradingEnvironment+containerize) ⇒ <code>Promise</code>
+    * [new GradingEnvironment(assignmentId, envArchive)](#new_GradingEnvironment_new)
+    * [.buildImage(envArchive, onProgress)](#GradingEnvironment+buildImage)
+    * [.containerize(userId, srcArchive)](#GradingEnvironment+containerize) ⇒ <code>Promise</code>
 
 <a name="new_GradingEnvironment_new"></a>
 
-### new GradingEnvironment(envArchive, assignmentId)
+### new GradingEnvironment(assignmentId, envArchive)
 
 | Param | Type | Description |
 | --- | --- | --- |
-| envArchive | <code>String</code> | Tar file with Dockerfile & grading scripts |
 | assignmentId | <code>Number</code> | Uniquely identifies the image we build |
+| envArchive | <code>String</code> | (opt) Tar file with Dockerfile & grading scripts |
 
 <a name="GradingEnvironment+buildImage"></a>
 
-### gradingEnvironment.buildImage(onProgress)
+### gradingEnvironment.buildImage(envArchive, onProgress)
 Creates an image encapsulating the grading environment
 
 **Kind**: instance method of [<code>GradingEnvironment</code>](#GradingEnvironment)  
 
 | Param | Type | Description |
 | --- | --- | --- |
+| envArchive | <code>String</code> | Rebuild with a new environment |
 | onProgress | <code>function</code> | Called with progress descriptions (optional) |
 
 <a name="GradingEnvironment+containerize"></a>
 
-### gradingEnvironment.containerize(srcArchive, userId) ⇒ <code>Promise</code>
+### gradingEnvironment.containerize(userId, srcArchive) ⇒ <code>Promise</code>
 Create a container environment with submitted code
 
 **Kind**: instance method of [<code>GradingEnvironment</code>](#GradingEnvironment)  
@@ -127,24 +149,9 @@ Create a container environment with submitted code
 
 | Param | Type | Description |
 | --- | --- | --- |
-| srcArchive | <code>String</code> | Tarball containing student source code |
 | userId | <code>Number</code> | Identifier representing the student |
+| srcArchive | <code>String</code> | Tarball containing student source code |
 
-<a name="jwt"></a>
-
-## jwt
-This file is responsible for authenticating user requests
-using JSON Web Tokens.
-
-TODO
-
-**Kind**: global variable  
-<a name="db"></a>
-
-## db
-Use this script to initialize the database with some sample data.
-
-**Kind**: global variable  
 <a name="authChecker"></a>
 
 ## authChecker()
@@ -202,7 +209,7 @@ Retrieves the list of courses this user belongs to.
 | --- | --- | --- | --- |
 | userid | <code>String</code> |  |  |
 | instructor | <code>Boolean</code> | <code>false</code> | Is the user an instructor? |
-| admin | <code>Boolean</code> | <code>false</code> | Is the user an admin? |
+| admin | <code>Boolean</code> | <code>false</code> | Is the user an admin? If so, ignore user ID and return all courses |
 
 <a name="getAssignments"></a>
 
@@ -229,6 +236,27 @@ Determines whether a user belongs to a specific course.
 | userid | <code>String</code> |  |
 | instructor | <code>Boolean</code> | Is this user an instructor? |
 
+<a name="canViewAssignment"></a>
+
+## canViewAssignment(assignid, courseid, userid, instructor, admin)
+Determines whether a user can view an assignment
+
+**Kind**: global function  
+
+| Param | Type | Default | Description |
+| --- | --- | --- | --- |
+| assignid | <code>String</code> |  |  |
+| courseid | <code>String</code> |  |  |
+| userid | <code>String</code> |  |  |
+| instructor | <code>Boolean</code> |  | Is this user an instructor? |
+| admin | <code>Boolean</code> | <code>false</code> | Is this user an admin? |
+
+<a name="gradeSubmission"></a>
+
+## gradeSubmission()
+Looks for this student's most recent submission in this assignment, and grades it.
+
+**Kind**: global function  
 <a name="isCourseInstructor"></a>
 
 ## isCourseInstructor(courseid, instructorid)
@@ -331,6 +359,109 @@ NOT PUBLICLY AVAILABLE.
 | assignid | <code>String</code> |  |
 | uploadpath | <code>String</code> | Path to the newly uploaded file. |
 | filename | <code>String</code> | The filename in the assignment directory. TODO: Sanitize this. |
+
+<a name="getNestedValue"></a>
+
+## getNestedValue(obj, path, def)
+Retrieve a nested value of an object given a string, using dot notation.
+
+**Kind**: global function  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| obj | <code>object</code> | object to retrieve the value from |
+| path | <code>string</code> | path to value |
+| def | <code>string</code> | default value to return if not found |
+
+<a name="configure"></a>
+
+## configure(o)
+Modify the default configuration.
+
+**Kind**: global function  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| o | <code>Object</code> | options to be changed |
+
+<a name="insertTempUser"></a>
+
+## insertTempUser(password, tempUser, callback) ⇒ <code>function</code>
+Helper function for actually inserting the temporary user into the database.
+
+**Kind**: global function  
+**Returns**: <code>function</code> - returns the callback function  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| password | <code>String</code> | the user's password, possibly hashed |
+| tempUser | <code>TempUser</code> | the temporary user's data |
+| callback | <code>function</code> | a callback function, which takes an error and the   temporary user object as params |
+
+<a name="createTempUser"></a>
+
+## createTempUser(user, codes, callback) ⇒ <code>function</code>
+Attempt to create an instance of a temporary user based off of an instance of a
+persistent user. If user already exists in the temporary collection, passes null
+to the callback function; otherwise, passes the instance to the callback, with a
+randomly generated URL associated to it.
+
+**Kind**: global function  
+**Returns**: <code>function</code> - returns the callback function  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| user | <code>Object</code> | a JSON object representing data in persistent User model |
+| codes | <code>Array.&lt;String&gt;</code> | an array of enroll codes |
+| callback | <code>function</code> | a callback function that takes an error (if one exists),   a persistent user (if it exists) and the new temporary user as arguments; if the   temporary user already exists, then null is returned in its place |
+
+<a name="sendVerificationEmail"></a>
+
+## sendVerificationEmail(email, url, callback)
+Send an email to the user requesting confirmation.
+
+**Kind**: global function  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| email | <code>String</code> | the user's email address. |
+| url | <code>String</code> | the unique url generated for the user. |
+| callback | <code>function</code> | the callback to pass to Nodemailer's transporter |
+
+<a name="sendConfirmationEmail"></a>
+
+## sendConfirmationEmail(email, callback)
+Send an email to the user requesting confirmation.
+
+**Kind**: global function  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| email | <code>String</code> | the user's email address. |
+| callback | <code>function</code> | the callback to pass to Nodemailer's transporter |
+
+<a name="confirmTempUser"></a>
+
+## confirmTempUser(url)
+Transfer a temporary user from the temporary collection to the persistent
+user collection, removing the URL assigned to it.
+
+**Kind**: global function  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| url | <code>String</code> | the randomly generated URL assigned to a unique email |
+
+<a name="resendVerificationEmail"></a>
+
+## resendVerificationEmail(email)
+Resend the verification email to the user given only their email.
+
+**Kind**: global function  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| email | <code>Object</code> | the user's email address |
 
 <a name="getUserID"></a>
 
